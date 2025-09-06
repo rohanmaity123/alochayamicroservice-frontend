@@ -1,0 +1,303 @@
+import React, { useState, useEffect, useReducer } from "react";
+import useAuth from "../../../hooks/useAuth";
+import { Helmet } from "react-helmet";
+import { Link, useNavigate } from "react-router-dom";
+import useGlobalStore from "../../../hooks/useGlobalStore";
+
+// import { AllUserSearchAccountList, ChangeStatusAccount, ChangeStatusForMacSettingsApi, DeleteAnyAccount } from '../../../actions/authAction';
+import Typography from "@mui/material/Typography";
+import Pagination from "@mui/material/Pagination";
+import Stack from "@mui/material/Stack";
+import LoadingScreen from "../../../components/LoadingScreen";
+import ToastHot from "react-hot-toast";
+import { confirmAlert } from "react-confirm-alert"; // Import
+import "react-confirm-alert/src/react-confirm-alert.css"; // Import css
+import Reducer from "../../../services/Reducer";
+import {
+  DeleteStaf,
+  GetAdminList,
+  GetStafList,
+} from "../../../actions/authAction";
+import {
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Select,
+} from "@mui/material";
+import { RiCloseLargeFill } from "react-icons/ri";
+import MultiSelect from "react-multiple-select-dropdown-lite";
+import "react-multiple-select-dropdown-lite/dist/index.css";
+const initState = {
+  searchTerm: "",
+  SubscriptionsList: "",
+  totalItem: "",
+  loading: false,
+  validate: false,
+};
+
+export default function ReleasingList() {
+  const [state, dispatch] = useReducer(Reducer, initState);
+  const [assignModal, setAssignModal] = useState(false);
+  const navigator = useNavigate();
+  // const [isError, setIsError] = useState(false)
+  const [page, setPage] = React.useState(1);
+  const handleChange = (event, value) => {
+    setPage(value);
+  };
+
+  const [value, setvalue] = useState('')
+
+  const handleOnchange = val => {
+    setvalue(val)
+  }
+
+  const options = [
+    { label: 'Option 1', value: 'option_1' },
+    { label: 'Option 2', value: 'option_2' },
+    { label: 'Option 3', value: 'option_3' },
+    { label: 'Option 4', value: 'option_4' },
+  ]
+
+  useEffect(() => {
+    getFilterwithPaginationList();
+  }, [page, state.searchTerm]);
+
+  const getFilterwithPaginationList = async () => {
+    dispatch({ type: "LOAD", payload: true });
+    const response = await GetStafList({
+      limit: 10,
+      page: page,
+      searchTerm: state.searchTerm,
+    });
+    if (response && response.data) {
+      // setIsError(true)
+      if (response.data.status === 200) {
+        dispatch({ type: "LOAD", payload: false });
+        dispatch({
+          type: "SETDATA",
+          payload: { name: "SubscriptionsList", value: response.data.data },
+        });
+        dispatch({
+          type: "SETDATA",
+          payload: { name: "totalItem", value: response?.data?.total_count },
+        });
+      } else {
+        dispatch({ type: "LOAD", payload: false });
+        dispatch({
+          type: "SETDATA",
+          payload: { name: "SubscriptionsList", value: [] },
+        });
+        dispatch({ type: "SETDATA", payload: { name: "totalItem", value: 0 } });
+      }
+    } else {
+      dispatch({ type: "LOAD", payload: false });
+      ToastHot.error("Something went wrong");
+      // toast.error("Something went wrong");
+    }
+  };
+  const popUpForConfirmation = (index, deletedData, type) => {
+    // confirmAlert({
+    // title: 'Confirm to delete this',
+    // message: 'You want to delete this account?',
+    // buttons: [
+    //     {
+    //         label: 'Yes',
+    //         onClick: () => deleteContact(index, deletedData)
+    //     },
+    //     {
+    //         label: 'No',
+    //         onClick: () => console.log('Click No')
+    //     }
+    // ]
+    //     title: 'Confirm to delete this',                        // Title dialog
+    //     message: 'You want to delete this account?',               // Message dialog
+    //     childrenElement: () => <div>Custom UI</div>,       // Custom UI or Component
+    //     confirmLabel: 'Yes',                           // Text button confirm
+    //     cancelLabel: 'Cancel',                             // Text button cancel
+    //     onConfirm: () => deleteContact(index, deletedData),    // Action after Confirm
+    //     onCancel: () => alert('Action after Cancel'),      // Action after Cancel
+    //     overlayClassName: "overlay-custom-class-name"      // Custom overlay class name
+    // });
+    confirmAlert({
+      customUI: ({ onClose }) => {
+        return (
+          // default-alert-popup
+          // danger-alert-popup
+          // success-alert-popup
+          <div className="custom-ui-alert-popup default-alert-popup">
+            <div className="alert-popup-headerpart">
+              <h1>Are you sure?</h1>
+              <div className="alert-popup-close" onClick={onClose}>
+                <RiCloseLargeFill />
+              </div>
+            </div>
+            <div className="alert-popup-bodypart">
+              <p>
+                You want to{" "}
+                {type && type === "delete"
+                  ? type
+                  : deletedData.status && deletedData.status === "A"
+                    ? "Inactive"
+                    : "Active"}{" "}
+                this account?
+              </p>
+            </div>
+            <div className="alert-actions">
+              <div className="alert-actions-col">
+                <button onClick={onClose} className="alert--cancel-btn">
+                  No
+                </button>
+              </div>
+              <div className="alert-actions-col">
+                {type && type === "delete" ? (
+                  <button
+                    className="alert--submit-btn"
+                    onClick={() => {
+                      deleteContact(index, deletedData);
+                      onClose();
+                    }}
+                  >
+                    Yes, Delete it!
+                  </button>
+                ) : (
+                  <></>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      },
+    });
+  };
+  const deleteContact = async (index, deletedData) => {
+    let delId = deletedData.id;
+    let newData = new FormData();
+    newData.append("staff_id", delId);
+    const response = await DeleteStaf(newData);
+    if (response && response.status === 200) {
+      ToastHot.success("Account has been successfully deleted.");
+      getFilterwithPaginationList();
+    } else {
+      ToastHot.error("Something went wrong");
+    }
+  };
+
+  const debounce = (func) => {
+    let timer;
+    return function (...args) {
+      const context = this;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        func.apply(context, args);
+      }, 500);
+    };
+  };
+  const phoneNumberFormat = (value) => {
+    let x = value.replace(/\D/g, "").match(/(\d{0,3})(\d{0,3})(\d{0,4})/);
+    value = !x[2] ? x[1] : "(" + x[1] + ") " + x[2] + (x[3] ? "-" + x[3] : "");
+    console.log(value);
+    return value;
+  };
+  const handleChangeSearch = (e) => {
+    console.log(e);
+    const { value } = e.target;
+    dispatch({
+      type: "SETDATA",
+      payload: { name: "searchTerm", value: decodeURI(value) },
+    });
+  };
+  const optimizedVersion = React.useCallback(debounce(handleChangeSearch), []);
+
+  console.log("State for Account Page-----", state);
+  return (
+    <>
+      <Helmet>
+        <title>List Of Releasing</title>
+      </Helmet>
+
+      <div className="listingPages allAccountsPage">
+        <div className="listingPagesHead">
+          <div className="left">
+            <h3>List Of Releasing</h3>
+          </div>
+          <div className="right">
+            <div className="rightInner">
+              <div className="searchGroup">
+                <div>
+                  <i className="material-icons">search</i>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="Search"
+                    id="searchTerm"
+                    name="searchTerm"
+                    onChange={optimizedVersion}
+                  />
+                </div>
+              </div>
+              {/* <Link to="/user/" className="themeBtn">
+                <i className="material-icons">add</i>Add New
+              </Link> */}
+            </div>
+          </div>
+        </div>
+
+        <div className="listingMain">
+          <div className="common-tab-s2">
+            <div className="common-tab-s2-col">
+              <button className="common-tab-s2-btn active">Next 30 days</button>
+            </div>
+            <div className="common-tab-s2-col">
+              <button className="common-tab-s2-btn ">Past Release</button>
+            </div>
+          </div>
+
+          <div className="customTable allaccountsTable table-responsive scrollbox">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>SL</th>
+                  <th>Candidates</th>
+                  <th>Releasing Date</th>
+                  {/* <th>Action</th> */}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-th="SL">1</td>
+                  <td data-th="Candidates">
+                    <div className="td-name-with-image">
+                      <div className="image-container">
+                        <img src="/images/profile.svg" alt="" />
+                      </div>
+                      <div className="text-container">Test Name</div>
+                    </div>
+                  </td>
+                  <td data-th="Releasing Date">
+                    24/07/2025
+                  </td>
+                  {/* <td className="actionTd w60px" data-th="Action">
+                    <div class="dropdown">
+                      <button class="btn dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="material-icons">more_vert</i>
+                      </button>
+                      <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+
+                        <li><a style={{ cursor: "pointer" }} class="dropdown-item">Edit</a></li>
+                        <li><a style={{ cursor: "pointer" }} class="dropdown-item">Delete</a></li>
+                      </ul>
+                    </div>
+                  </td> */}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </>
+  );
+}
